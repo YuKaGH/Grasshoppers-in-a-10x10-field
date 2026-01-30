@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Модель кузнечиков на сетке - Метод Монте-Карло</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f7fa;
+            color: #333;
+            line-height: 1.6;
+        }
+        
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+        
+        .description {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #555;
+        }
+        
+        .container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 30px;
+        }
+        
+        .simulation-section {
+            flex: 1;
+            min-width: 300px;
+        }
+        
+        .stats-section {
+            flex: 1;
+            min-width: 300px;
+        }
+        
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(10, 1fr);
+            gap: 3px;
+            margin-bottom: 20px;
+            background-color: #ddd;
+            padding: 10px;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        
+        .cell {
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            border-radius: 4px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            font-size: 14px;
+        }
+        
+        .cell:hover {
+            transform: scale(1.05);
+            z-index: 10;
+            box-shadow: 0 0 10px rgba(0,0,0,0.3);
+        }
+        
+        .cell-0 {
+            background-color: #ffffff;
+            color: #333;
+        }
+        
+        .cell-1 {
+            background-color: #e3f2fd;
+            color: #1565c0;
+        }
+        
+        .cell-2 {
+            background-color: #bbdefb;
+            color: #0d47a1;
+        }
+        
+        .cell-3 {
+            background-color: #90caf9;
+            color: #0d47a1;
+        }
+        
+        .cell-4 {
+            background-color: #64b5f6;
+            color: #fff;
+        }
+        
+        .cell-5 {
+            background-color: #42a5f5;
+            color: #fff;
+        }
+        
+        .cell-6 {
+            background-color: #2196f3;
+            color: #fff;
+        }
+        
+        .cell-7 {
+            background-color: #1e88e5;
+            color: #fff;
+        }
+        
+        .cell-8 {
+            background-color: #1976d2;
+            color: #fff;
+        }
+        
+        .cell-9 {
+            background-color: #1565c0;
+            color: #fff;
+        }
+        
+        .cell-10plus {
+            background-color: #0d47a1;
+            color: #fff;
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+        
+        button {
+            padding: 12px 24px;
+            font-size: 16px;
+            font-weight: bold;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            min-width: 120px;
+        }
+        
+        #ringBell {
+            background-color: #4CAF50;
+            color: white;
+        }
+        
+        #ringBell:hover {
+            background-color: #45a049;
+            transform: translateY(-2px);
+        }
+        
+        #startStop {
+            background-color: #f44336;
+            color: white;
+        }
+        
+        #startStop:hover {
+            background-color: #d32f2f;
+            transform: translateY(-2px);
+        }
+        
+        #reset {
+            background-color: #ff9800;
+            color: white;
+        }
+        
+        #reset:hover {
+            background-color: #e68a00;
+            transform: translateY(-2px);
+        }
+        
+        .stats {
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 12px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .stat-item:last-child {
+            border-bottom: none;
+        }
+        
+        .stat-label {
+            font-weight: bold;
+        }
+        
+        .stat-value {
+            font-weight: bold;
+            color: #2c3e50;
+        }
+        
+        .progress-container {
+            margin-top: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 20px;
+            background-color: #e0e0e0;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 5px;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(to right, #4CAF50, #8BC34A);
+            width: 0%;
+            transition: width 0.5s ease;
+        }
+        
+        .history {
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .history-title {
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #2c3e50;
+        }
+        
+        .history-item {
+            padding: 8px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .history-item:last-child {
+            border-bottom: none;
+        }
+        
+        .highlight {
+            background-color: #e8f5e9;
+            font-weight: bold;
+        }
+        
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 20px;
+            padding: 10px;
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+        }
+        
+        .legend-text {
+            font-size: 14px;
+        }
+        
+        @media (max-width: 768px) {
+            .container {
+                flex-direction: column;
+            }
+            
+            .grid-container {
+                grid-template-columns: repeat(10, 1fr);
+                gap: 2px;
+            }
+            
+            .cell {
+                font-size: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>Модель кузнечиков на сетке 10×10</h1>
+    <div class="description">
+        Каждый кузнечик прыгает в случайную соседнюю клетку при каждом звонке.<br>
+        Следим за количеством пустых клеток после каждого прыжка.
+    </div>
+    
+    <div class="container">
+        <div class="simulation-section">
+            <div class="grid-container" id="gridContainer">
+                <!-- Сетка будет сгенерирована JavaScript -->
+            </div>
+            
+            <div class="controls">
+                <button id="ringBell">Звонок (1 прыжок)</button>
+                <button id="startStop">Старт авто</button>
+                <button id="reset">Сброс</button>
+            </div>
+            
+            <div class="progress-container">
+                <div>Завершено звонков: <span id="completedBells">0</span> / <span id="totalBells">50</span></div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+            </div>
+            
+            <div class="legend">
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color: #ffffff; border: 1px solid #ccc;"></div>
+                    <span class="legend-text">Пусто</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color: #e3f2fd;"></div>
+                    <span class="legend-text">1</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color: #bbdefb;"></div>
+                    <span class="legend-text">2</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color: #90caf9;"></div>
+                    <span class="legend-text">3</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color: #64b5f6;"></div>
+                    <span class="legend-text">4</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color: #42a5f5;"></div>
+                    <span class="legend-text">5</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color: #2196f3;"></div>
+                    <span class="legend-text">6</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color: #1e88e5;"></div>
+                    <span class="legend-text">7</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color: #1976d2;"></div>
+                    <span class="legend-text">8</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color: #1565c0;"></div>
+                    <span class="legend-text">9</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color: #0d47a1;"></div>
+                    <span class="legend-text">10+</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="stats-section">
+            <div class="stats">
+                <div class="stat-item">
+                    <span class="stat-label">Текущий звонок:</span>
+                    <span class="stat-value" id="currentBell">0</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Пустых клеток:</span>
+                    <span class="stat-value" id="emptyCells">0</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Всего кузнечиков:</span>
+                    <span class="stat-value" id="totalGrasshoppers">100</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Максимум в клетке:</span>
+                    <span class="stat-value" id="maxInCell">1</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Предел (теория):</span>
+                    <span class="stat-value">~37.2</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Среднее в занятых клетках:</span>
+                    <span class="stat-value" id="avgInOccupied">1.0</span>
+                </div>
+            </div>
+            
+            <div class="history">
+                <div class="history-title">История звонков:</div>
+                <div id="historyList">
+                    <!-- История будет добавлена через JavaScript -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Конфигурация
+        const GRID_SIZE = 10;
+        const TOTAL_GRASSHOPPERS = GRID_SIZE * GRID_SIZE;
+        const MAX_BELLS = 50;
+        
+        // Состояние симуляции
+        let grid = [];
+        let currentBell = 0;
+        let emptyCells = 0;
+        let history = [];
+        let isAutoRunning = false;
+        let autoInterval = null;
+        
+        // Инициализация сетки
+        function initGrid() {
+            grid = [];
+            for (let i = 0; i < GRID_SIZE; i++) {
+                grid[i] = [];
+                for (let j = 0; j < GRID_SIZE; j++) {
+                    grid[i][j] = 1; // В каждой клетке по одному кузнечику
+                }
+            }
+            updateGridDisplay();
+            updateStats();
+        }
+        
+        // Определение класса для клетки в зависимости от количества кузнечиков
+        function getCellClass(value) {
+            if (value === 0) return 'cell-0';
+            if (value === 1) return 'cell-1';
+            if (value === 2) return 'cell-2';
+            if (value === 3) return 'cell-3';
+            if (value === 4) return 'cell-4';
+            if (value === 5) return 'cell-5';
+            if (value === 6) return 'cell-6';
+            if (value === 7) return 'cell-7';
+            if (value === 8) return 'cell-8';
+            if (value === 9) return 'cell-9';
+            return 'cell-10plus';
+        }
+        
+        // Обновление отображения сетки
+        function updateGridDisplay() {
+            const gridContainer = document.getElementById('gridContainer');
+            gridContainer.innerHTML = '';
+            
+            emptyCells = 0;
+            let maxInCell = 0;
+            let occupiedCells = 0;
+            let totalInOccupied = 0;
+            
+            for (let i = 0; i < GRID_SIZE; i++) {
+                for (let j = 0; j < GRID_SIZE; j++) {
+                    const cellValue = grid[i][j];
+                    
+                    if (cellValue === 0) emptyCells++;
+                    else {
+                        occupiedCells++;
+                        totalInOccupied += cellValue;
+                    }
+                    
+                    if (cellValue > maxInCell) maxInCell = cellValue;
+                    
+                    const cell = document.createElement('div');
+                    cell.className = `cell ${getCellClass(cellValue)}`;
+                    // ИЗМЕНЕНИЕ: не показываем 0, показываем пустую строку
+                    cell.textContent = cellValue > 0 ? cellValue : '';
+                    cell.title = `Клетка (${i+1},${j+1}): ${cellValue} кузнечиков`;
+                    
+                    // Добавляем анимацию для изменений
+                    if (currentBell > 0) {
+                        cell.style.animation = 'none';
+                        setTimeout(() => {
+                            cell.style.animation = 'pulse 0.5s';
+                        }, 10);
+                    }
+                    
+                    gridContainer.appendChild(cell);
+                }
+            }
+            
+            document.getElementById('maxInCell').textContent = maxInCell;
+            document.getElementById('avgInOccupied').textContent = occupiedCells > 0 
+                ? (totalInOccupied / occupiedCells).toFixed(2) 
+                : '0.00';
+        }
+        
+        // Один прыжок всех кузнечиков
+        function performJump() {
+            if (currentBell >= MAX_BELLS) {
+                stopAuto();
+                alert(`Достигнут максимум в ${MAX_BELLS} звонков!`);
+                return;
+            }
+            
+            // Создаем новую сетку для следующего состояния
+            const newGrid = [];
+            for (let i = 0; i < GRID_SIZE; i++) {
+                newGrid[i] = new Array(GRID_SIZE).fill(0);
+            }
+            
+            // Для каждого кузнечика определяем новый прыжок
+            for (let i = 0; i < GRID_SIZE; i++) {
+                for (let j = 0; j < GRID_SIZE; j++) {
+                    const grasshoppersInCell = grid[i][j];
+                    
+                    // Каждый кузнечик прыгает независимо
+                    for (let k = 0; k < grasshoppersInCell; k++) {
+                        const newPos = getRandomNeighbor(i, j);
+                        newGrid[newPos.row][newPos.col]++;
+                    }
+                }
+            }
+            
+            // Обновляем сетку
+            grid = newGrid;
+            currentBell++;
+            
+            // Обновляем отображение
+            updateGridDisplay();
+            updateStats();
+            addToHistory();
+            updateProgress();
+        }
+        
+        // Получение случайного соседа для прыжка
+        function getRandomNeighbor(row, col) {
+            const directions = [];
+            
+            // Вверх
+            if (row > 0) directions.push({row: row-1, col});
+            // Вниз
+            if (row < GRID_SIZE - 1) directions.push({row: row+1, col});
+            // Влево
+            if (col > 0) directions.push({row, col: col-1});
+            // Вправо
+            if (col < GRID_SIZE - 1) directions.push({row, col: col+1});
+            
+            // Случайный выбор из доступных направлений
+            const randomIndex = Math.floor(Math.random() * directions.length);
+            return directions[randomIndex];
+        }
+        
+        // Обновление статистики
+        function updateStats() {
+            document.getElementById('currentBell').textContent = currentBell;
+            document.getElementById('emptyCells').textContent = emptyCells;
+            document.getElementById('completedBells').textContent = currentBell;
+            document.getElementById('totalBells').textContent = MAX_BELLS;
+        }
+        
+        // Добавление записи в историю
+        function addToHistory() {
+            const historyList = document.getElementById('historyList');
+            
+            // Создаем новую запись
+            const historyItem = document.createElement('div');
+            historyItem.className = 'history-item';
+            if (history.length === 0) historyItem.classList.add('highlight');
+            
+            historyItem.innerHTML = `
+                <span>Звонок ${currentBell}</span>
+                <span>${emptyCells} пустых клеток</span>
+            `;
+            
+            // Добавляем в начало списка
+            historyList.insertBefore(historyItem, historyList.firstChild);
+            
+            // Ограничиваем историю 15 записями
+            if (historyList.children.length > 15) {
+                historyList.removeChild(historyList.lastChild);
+            }
+            
+            // Сохраняем в массиве истории
+            history.unshift({bell: currentBell, emptyCells});
+        }
+        
+        // Обновление прогресс-бара
+        function updateProgress() {
+            const progress = (currentBell / MAX_BELLS) * 100;
+            document.getElementById('progressFill').style.width = `${progress}%`;
+        }
+        
+        // Запуск автоматического режима
+        function startAuto() {
+            if (isAutoRunning) return;
+            
+            isAutoRunning = true;
+            document.getElementById('startStop').textContent = 'Стоп авто';
+            document.getElementById('startStop').style.backgroundColor = '#ff9800';
+            
+            autoInterval = setInterval(() => {
+                performJump();
+                
+                // Останавливаем, если достигли максимума
+                if (currentBell >= MAX_BELLS) {
+                    stopAuto();
+                }
+            }, 500); // 500 мс между прыжками
+        }
+        
+        // Остановка автоматического режима
+        function stopAuto() {
+            if (!isAutoRunning) return;
+            
+            isAutoRunning = false;
+            clearInterval(autoInterval);
+            document.getElementById('startStop').textContent = 'Старт авто';
+            document.getElementById('startStop').style.backgroundColor = '#f44336';
+        }
+        
+        // Сброс симуляции
+        function resetSimulation() {
+            stopAuto();
+            currentBell = 0;
+            history = [];
+            document.getElementById('historyList').innerHTML = '';
+            initGrid();
+            document.getElementById('progressFill').style.width = '0%';
+        }
+        
+        // Инициализация при загрузке страницы
+        document.addEventListener('DOMContentLoaded', () => {
+            initGrid();
+            
+            // Добавляем стиль для анимации
+            const style = document.createElement('style');
+            style.textContent = `
+                @keyframes pulse {
+                    0% { transform: scale(1); }
+                    50% { transform: scale(1.05); }
+                    100% { transform: scale(1); }
+                }
+            `;
+            document.head.appendChild(style);
+            
+            // Назначаем обработчики кнопок
+            document.getElementById('ringBell').addEventListener('click', performJump);
+            document.getElementById('startStop').addEventListener('click', () => {
+                if (isAutoRunning) {
+                    stopAuto();
+                } else {
+                    startAuto();
+                }
+            });
+            document.getElementById('reset').addEventListener('click', resetSimulation);
+            
+            // Добавляем возможность нажатия пробела для звонка
+            document.addEventListener('keydown', (e) => {
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    performJump();
+                }
+            });
+        });
+        
+        // Добавляем информацию о управлении
+        document.addEventListener('DOMContentLoaded', () => {
+            const description = document.querySelector('.description');
+            const controlInfo = document.createElement('div');
+            controlInfo.style.marginTop = '10px';
+            controlInfo.style.fontSize = '14px';
+            controlInfo.style.color = '#666';
+            controlInfo.innerHTML = 'Управление: нажмите "Звонок" для одного прыжка, "Старт авто" для автоматических прыжков. Пробел = звонок.';
+            description.appendChild(controlInfo);
+        });
+    </script>
+</body>
+</html>
